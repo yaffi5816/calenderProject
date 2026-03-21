@@ -13,6 +13,13 @@ from datetime import datetime, date
 
 from .models import CalendarEvent, Participant, ParticipantType
 
+__all__ = [
+    "ICalendarRepository",
+    "CSVCalendarRepository",
+    "InMemoryCalendarRepository",
+    "SQLiteCalendarRepository",
+]
+
 
 class ICalendarRepository(ABC):
     """Abstract base class for all calendar data sources."""
@@ -193,9 +200,11 @@ class SQLiteCalendarRepository(ICalendarRepository):
         if seed_from_csv:
             self._seed_from_csv(seed_from_csv)
 
-    # ------------------------------------------------------------------
-    # Schema & seeding
-    # ------------------------------------------------------------------
+    def __enter__(self) -> "SQLiteCalendarRepository":
+        return self
+
+    def __exit__(self, *_) -> None:
+        self._conn.close()
 
     def _create_schema(self) -> None:
         self._conn.execute("""

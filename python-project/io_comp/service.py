@@ -8,7 +8,7 @@ constructor injection, making it fully testable without touching the filesystem.
 from typing import List, Dict, Set, Tuple, Optional, Any
 from datetime import datetime, timedelta, date, time
 from itertools import product
-from datetime import timezone as _tz
+from datetime import timezone as tz
 import logging
 
 try:
@@ -174,7 +174,7 @@ class MeetingFinderService:
         candidate_move_dates = self._get_candidate_reschedule_dates(request.target_date)
 
         for participant in selected_participants:
-            logger.info(f'Processing participant: {participant.name}, events: {len(participant.events)}')            # Include date-less events (has_explicit_date=False) — they apply to every working day,
+            logger.info('Processing participant: %s, events: %d', participant.name, len(participant.events))
             # so remap them to request.target_date for the purpose of finding moves.
             day_events = []
             for e in participant.events:
@@ -402,8 +402,8 @@ class MeetingFinderService:
         """
         buffer = timedelta(minutes=buffer_minutes)
         schedule = self.workday_policy.get_workday_schedule()
-        workday_start = datetime.combine(target_date, time(hour=schedule.start_hour), tzinfo=_tz.utc)
-        workday_end = datetime.combine(target_date, time(hour=schedule.end_hour), tzinfo=_tz.utc)
+        workday_start = datetime.combine(target_date, time(hour=schedule.start_hour), tzinfo=tz.utc)
+        workday_end = datetime.combine(target_date, time(hour=schedule.end_hour), tzinfo=tz.utc)
 
         free_slots: List[AvailabilitySlot] = []
 

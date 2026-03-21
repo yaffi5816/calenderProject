@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, time, date
 from typing import List, Optional, Dict, Set
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from enum import Enum
-from datetime import timezone as _tz
+from datetime import timezone as tz
 
 
 class ParticipantType(str, Enum):
@@ -35,16 +35,11 @@ class CalendarEvent(BaseModel):
         return v
 
     def normalize_to_utc(self) -> "CalendarEvent":
-        """Return a copy of this event with both times converted to UTC-aware datetimes.
-
-        Naive datetimes are treated as UTC directly (no local-time shift),
-        which keeps them consistent with the UTC-aware slot times produced by the service.
-        """
-        utc = _tz.utc
-        start_utc = self.start_time.replace(tzinfo=utc) if self.start_time.tzinfo is None \
-            else self.start_time.astimezone(utc)
-        end_utc = self.end_time.replace(tzinfo=utc) if self.end_time.tzinfo is None \
-            else self.end_time.astimezone(utc)
+        """Return a copy of this event with both times converted to UTC-aware datetimes."""
+        start_utc = self.start_time.replace(tzinfo=tz.utc) if self.start_time.tzinfo is None \
+            else self.start_time.astimezone(tz.utc)
+        end_utc = self.end_time.replace(tzinfo=tz.utc) if self.end_time.tzinfo is None \
+            else self.end_time.astimezone(tz.utc)
         return CalendarEvent(
             person_name=self.person_name,
             event_subject=self.event_subject,

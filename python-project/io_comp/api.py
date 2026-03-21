@@ -7,9 +7,8 @@ Flask API for the Calendar Engine
 
 from flask import Flask, render_template, request, jsonify
 from datetime import datetime, timedelta, date
-from typing import List, Dict
+from typing import Dict
 from functools import wraps
-import json
 import logging
 import csv
 import time
@@ -27,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 # יצור Flask app
 app = Flask(__name__, template_folder='templates', static_folder='static')
+app.config['MAX_CONTENT_LENGTH'] = 1 * 1024 * 1024  # 1 MB max request size
 
 # הגדרות גלובליות
 CSV_PATH = "resources/calendar.csv"
@@ -142,15 +142,22 @@ def find_available_slots():
         }
     """
     try:
-        data = request.get_json()
-        
+        data = request.get_json(silent=True)
+        if not data:
+            return jsonify({"error": "גוף הבקשה חייב להיות JSON תקין", "status": "error"}), 400
+
         # אימות נתונים
         mandatory = data.get('mandatory_participants', [])
         optional = data.get('optional_participants', [])
         event_hours = data.get('event_duration_hours', 1)
         target_date_str = data.get('target_date')
         buffer_minutes = data.get('buffer_minutes', 0)
-        
+
+        if not isinstance(mandatory, list) or not isinstance(optional, list):
+            return jsonify({"error": "משתתפים חייבים להיות רשימה", "status": "error"}), 400
+        if len(mandatory) + len(optional) > 50:
+            return jsonify({"error": "מספר משתתפים חורג מהמותר", "status": "error"}), 400
+
         # בדוק שיש משתתפים חובה לפחות
         if not mandatory:
             return jsonify({
@@ -219,7 +226,9 @@ def find_available_slots():
 def suggest_reschedules():
     """הצע הזזת פגישות קיימות כדי לפנות מקום לפגישה חדשה"""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not data:
+            return jsonify({"error": "גוף הבקשה חייב להיות JSON תקין", "status": "error"}), 400
 
         mandatory = data.get('mandatory_participants', [])
         optional = data.get('optional_participants', [])
@@ -320,7 +329,9 @@ def suggest_reschedules():
 def move_meeting():
     """הזזת פגישה קיימת לזמן חדש בקובץ ה-CSV"""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not data:
+            return jsonify({"error": "גוף הבקשה חייב להיות JSON תקין", "status": "error"}), 400
 
         participant_name = data.get('participant_name')
         event_subject = data.get('event_subject')
@@ -469,19 +480,21 @@ def book_meeting():
         }
     """
     try:
-        data = request.get_json()
-        
+        data = request.get_json(silent=True)
+        if not data:
+            return jsonify({"error": "גוף הבקשה חייב להיות JSON תקין", "status": "error"}), 400
+
         mandatory = data.get('mandatory_participants', [])
         optional = data.get('optional_participants', [])
         event_subject = data.get('event_subject', 'פגישה')
         start_str = data.get('start_datetime')
         end_str = data.get('end_datetime')
-        
+
         # פרוש זמנים
         try:
             start_dt = datetime.fromisoformat(start_str)
             end_dt = datetime.fromisoformat(end_str)
-        except ValueError:
+        except (TypeError, ValueError):
             return jsonify({
                 "error": "פורמט זמן לא תקין",
                 "status": "error"
@@ -552,7 +565,9 @@ def book_meeting():
 def validate_meeting_time():
     """בדוק אם שעת התחלה ידנית פנויה לפגישה"""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not data:
+            return jsonify({"error": "גוף הבקשה חייב להיות JSON תקין", "status": "error"}), 400
 
         mandatory = data.get('mandatory_participants', [])
         optional = data.get('optional_participants', [])
@@ -762,15 +777,15 @@ def health():
         }), 500
 
 
-def run_server(host='127.0.0.1', port=5000, debug=True):
+def run_server(host: str = '127.0.0.1', port: int = 5000, debug: bool = False) -> None:
     """הרץ את ה-Flask server
-    
+
     Args:
         host: כתובת ה-host
         port: פורט
-        debug: הפעל debug mode
+        debug: הפעל debug mode (False בברירת מחדל — אין להפעיל ב-production)
     """
-    logger.info(f"התחל Flask server ב-http://{host}:{port}")
+    logger.info("התחל Flask server ב-http://%s:%s", host, port)
     app.run(host=host, port=port, debug=debug)
 
 
